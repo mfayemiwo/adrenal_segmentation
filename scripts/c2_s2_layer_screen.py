@@ -25,9 +25,9 @@ TARGETS = (
     TARGET,
     "encoder.stages.0.0.convs.1.conv",
     "encoder.stages.1.0.convs.1.conv",
-    "decoder.stages.3.0.convs.0.conv",
-    "decoder.stages.4.0.convs.0.conv",
-    "decoder.stages.4.0.convs.1.conv",
+    "decoder.stages.3.convs.0.conv",
+    "decoder.stages.4.convs.0.conv",
+    "decoder.stages.4.convs.1.conv",
 )
 STEPS = (1, 2, 4, 8)
 MARGIN = .005
@@ -163,10 +163,20 @@ def main():
     net=predictor.network.to(device).eval()
     net.load_state_dict(predictor.list_of_parameters[0],strict=True)
     assert sum(p.numel() for p in net.parameters())==31196399
-    modules={p:net.get_submodule(p) for p in TARGETS}
+    # Encoder stages wrap StackedConvBlocks in Sequential; decoder stages
+    # are StackedConvBlocks directly (C2 architecture audit, job 11294081).
+    modules={}
+    for p in TARGETS:
+        try:
+            m=net.get_submodule(p)
+        except AttributeError as e:
+            available=[n for n,v in net.named_modules() if isinstance(v,nn.Conv3d)]
+            raise RuntimeError(f"Missing S2 target {p}; available Conv3d paths: {available}") from e
+        if not isinstance(m,nn.Conv3d):
+            raise TypeError(f"S2 target {p} is {type(m).__name__}, expected Conv3d")
+        modules[p]=m
+        print(f"Verified S2 target: {p} | {m.in_channels}->{m.out_channels} | kernel={m.kernel_size}",flush=True)
     assert len(set(modules.values()))==len(modules)
-    for m in modules.values():
-        assert isinstance(m,nn.Conv3d)
     originals={p:m.forward for p,m in modules.items()}
     scales={TARGET:(float(s1["positive_scale"]),float(s1["negative_scale"]))}
     activation_samples=defaultdict(list)
