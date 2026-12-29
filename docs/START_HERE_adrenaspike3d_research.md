@@ -2,6 +2,62 @@
 
 **Date:** 2026-11-10. Branch: `research/adrenaspike3d`. Repository: `mfayemiwo/adrenal_segmentation`.
 
+## CURRENT STATUS — 29 December 2026 (read this first; earlier entries below are historical)
+
+**Goal:** publish one or two rigorous papers on adrenal gland segmentation and SNN value. The accuracy goal is mean patient bilateral Dice >0.90 (not yet achieved); the SNN goal is matched segmentation accuracy with lower measured hardware energy. No energy saving or uniquely temporal accuracy benefit has yet been established.
+
+### Completed experiments and decisions
+
+| Experiment | Result | Decision |
+|---|---|---|
+| C2: Dataset702 3D nnU-Net fold 0 | Full-volume development 158 patients: mean bilateral Dice 0.852726453906397, median 0.901640500456401; left 0.8512996100790222, right 0.8541532977337718; 3 left and 1 right Dice zeros. Small-gland Dice ~0.652 (earlier tail audit). | Frozen baseline; median already >0.90 but mean remains below target. |
+| Strong refiners | Prior investigator handoff: routed-gland changes -0.044 and -0.050, confidence intervals entirely negative; patient mean ~0.853 to 0.840. | Stop refiner work per earlier rule; do not spend additional GPU time on the same approach. Raw refiner logs still need archival verification. |
+| C2b ResEnc-L + per-sample Dice | No final checkpoint or validation score; pseudo Dice zero throughout reported training through epoch 236. | Stop, not a measured full-volume Dice of zero. Architecture and loss changed together; cause unresolved. |
+| S0 | Frozen C2 architecture and validation membership audit completed; 31,196,399 parameters, 128^3 patches at 1.5 mm isotropic. | Baseline confirmed. |
+| S1 | 12 dev patients/36 diagnostic patches: analog .83465944, T1 signed spike .83531577, exact quantizer label agreement. | Local savings only; S2 found bottleneck contributes just .02222% of model conv MACs. |
+| S2 | Two late decoder convs (36.96584% of dense conv MACs), T8 jointly frozen: .83607145 vs .85064908 analog patch Dice, delta -.01457763. Modeled saving 15.9808%. | Failed accuracy gate; stop unchanged zero-shot candidate. |
+| S3 | 24 fresh dev patients/72 diagnostic patches: C2 .85349358, frozen quant .82826493, dense FT .85421939, QAT spike and quant .85580075. Delta +.00230716 vs C2, +.00158136 vs dense FT; 15.9441% modeled convolution-operation saving, exact patch-label agreement. | All five exploratory gates passed; proceed to frozen S4. Not whole-volume accuracy, not measured energy. |
+| S4 | Five-arm, frozen full-volume dev158 protocol and submission scripts committed. | Next priority. No S4 result has been received or verified; do not assume submitted/completed. |
+
+### Immediate next action
+
+If S4 has not already been submitted, run these commands on Kelvin2 from the repository (check `squeue` and existing logs first to avoid duplicate jobs):
+
+```bash
+git pull --ff-only origin research/adrenaspike3d
+bash scripts/submit_c2_s4_full_volume.sh
+```
+
+Eight GPU shards (24h limits, maximum two simultaneous), followed by dependent CPU summary. After the summary completes:
+
+```bash
+cat "$(ls -t c2_s4_summary.*.out | head -1)"
+```
+
+Return aggregate stdout/errors to the assistant; keep patient-level CSV, native masks and checkpoints on institutional storage. Apply the existing S4 gates exactly as written in [S3 result / S4 protocol](c2_s3_result_and_s4_full_volume_protocol.md); do not retune on S4 or holdouts. If failed, document the failure and investigate its cause before changing hypotheses. If passed, plan locked independent evaluation and actual hardware energy measurement with Ulster collaborators.
+
+### Next accuracy hypothesis (proposed, not implemented)
+
+Literature discussion (excluding the investigator's publications) identified a 2026 Tang et al. preprint reporting .95 in its cohort (1 mm isotropic preprocessing; 1–1.25 mm source slices; expert annotation review), and Meng et al. (2025) reporting approximately .90 median side-specific Dice at 1 mm. These are different data, annotations and aggregation protocols, not direct comparisons or proof that 1 mm alone improves our results. Verify source methods and metric definitions before manuscript use; Tang preprint DOI: [10.21203/rs.3.rs-9019513/v1](https://doi.org/10.21203/rs.3.rs-9019513/v1).
+
+1. Finish S4 first. Audit native image spacing, gland volume, segmentation tail and annotation consistency using development data; arrange blinded expert review of selected difficult and representative cases if available. Retain all difficult cases; do not relabel/remove cases to inflate scores.
+2. Proposed accuracy experiment **C3-resolution**: compare C2 1.5 mm with a 1.0 mm nnU-Net baseline on exactly the same 1095 training/158 development cases, keeping labels, loss and evaluation consistent, scoring in native geometry. Preserve sufficient physical field of view (128^3 spans 192 mm at 1.5 mm but only 128 mm at 1 mm); document adjusted plans, compute/memory and other unavoidable changes. Use separate artifacts and freeze the design before starting. Upsampling cannot recover missing acquired anatomy. Do not call it an isolated resolution effect if architecture/context changes also confound it. No C3-resolution scripts/jobs submitted yet; this name avoids collision with earlier C3 refiner nomenclature.
+3. If supported, transfer the successful learned event-coded approach to the improved backbone with matched dense and quantized controls and new prospective evaluation. After selecting the final design, evaluate on a genuinely independent cohort not used for model selection.
+4. Proposed paper themes: (i) robust small-gland segmentation and failure reduction, conditional on meaningful validated methodological contribution; (ii) accuracy-preserving hybrid event-coded 3D segmentation with genuine hardware efficiency evidence, not just GPU simulation. Reassess whether one combined paper has stronger evidence after S4 and later evaluations.
+
+### Supporting records (read in this order for a fresh conversation)
+
+- [Evidence register](research_evidence_register_2026-11-10.md) (latest entries supersede historical statements).
+- [C2b stopping decision and S0](c2b_stopping_decision_2026-12-15.md).
+- [S1 result and S2 protocol](c2_s1_result_and_s2_layer_screen.md).
+- [S2 result and S3 protocol](c2_s2_result_and_s3_qat_protocol.md).
+- [S3 result and S4 protocol](c2_s3_result_and_s4_full_volume_protocol.md).
+- [Original prospective protocol](adrenaspike3d_prospective_experiment_protocol_2026-11-10.md) and [energy methodology](energy_efficiency_evaluation.md).
+
+**Workflow:** assistant updates code and records on this GitHub branch; investigator pulls and runs SLURM SBATCH scripts with the established ROCm/Python modules and project .venv on Kelvin2. Do not claim remote HPC access. Update this current status and the evidence register after every reported experiment and protocol decision. Archive full artifacts privately. Summary values reported by investigator are not direct inspections of cluster files.
+
+---
+
 **If a future conversation loses historical context, read these two files FIRST:**
 1. `docs/research_evidence_register_2026-11-10.md` — numerical results, dataset cohorts, provenance, postprocessing failures, energy telemetry and the exact per-case and raw-trial file paths.
 2. `docs/adrenaspike3d_prospective_experiment_protocol_2026-11-10.md` — predeclared next experiments, fairness rules, external data safeguards and hypotheses for CNN vs matched 3D analog vs SNN.
