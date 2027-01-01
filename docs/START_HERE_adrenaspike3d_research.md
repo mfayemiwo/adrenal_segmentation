@@ -18,7 +18,9 @@
 | S2 | Two late decoder convs (36.96584% of dense conv MACs), T8 jointly frozen: .83607145 vs .85064908 analog patch Dice, delta -.01457763. Modeled saving 15.9808%. | Failed accuracy gate; stop unchanged zero-shot candidate. |
 | S3 | 24 fresh dev patients/72 diagnostic patches: C2 .85349358, frozen quant .82826493, dense FT .85421939, QAT spike and quant .85580075. Delta +.00230716 vs C2, +.00158136 vs dense FT; 15.9441% modeled convolution-operation saving, exact patch-label agreement. | All five exploratory gates passed; proceed to frozen S4. Not whole-volume accuracy, not measured energy. |
 | S4 | 158 full-volume dev CTs: C2 .85272040, dense FT .85152247, frozen quant .82757486, QAT spike/quant .84950573; 16.4857% modeled conv-operation reduction; exact native label agreement; all 8 gates passed. | Freeze candidate; small statistically supported accuracy loss within predeclared margin, not a measured energy saving. |
-| C3 resolution audit | Job 11450500 success. All 158 dev and 895 TS train CTs distributed at ~1.5 mm isotropic; AMOS max-axis median 5 mm. C2 individual gland Dice .5890 / .8653 / .9122 for <1500 / 1500–<3000 / >=3000 mm3. | Defer 1 mm full training; no new resolution contrast within dev. Next bounded failure/metadata audit and source-only review. |
+| C3 resolution audit | Job 11450500 success. All 158 dev and 895 TS train CTs distributed at ~1.5 mm isotropic; AMOS max-axis median 5 mm. C2 individual gland Dice .5890 / .8653 / .9122 by size. | Defer 1 mm full training; no new resolution contrast within dev. |
+| C3 failure audit | Job 11450588 success. 35/48 small C2 glands Dice <.75: 12 FP-dominant, 10 FN-dominant, 9 mixed, 1 nonempty no overlap, 3 empty. 64-case reference review plan UNREVIEWED. | No simple fix; avoid more exploratory accuracy tuning absent new evidence. |
+| S5 AMOS historical holdout | Frozen five-arm protocol and scripts prepared; results not yet received. | Next run; no tuning on holdout. |
 
 ### Immediate next action — S4 complete, do not resubmit
 
@@ -34,32 +36,35 @@ gland Dice .5890 (48 <1500 mm3), .8653 (70 1500–<3000), .9122 (198 >=3000).
 No evidence of causal spacing effect; no genuine acquired detail added by
 upsampling. See [C3 resolution audit result and failure plan](c3_resolution_result_and_failure_plan.md).
 
-**Defer 1 mm retraining.** Next bounded CPU-only error decomposition,
-acquisition-thickness metadata check and reference-only blinded QC planning:
+**C3 failure audit complete**, SLURM 11450588. Both over- and
+undersegmentation, missed glands and mixed errors; no uniform correction.
+Thin recorded acquisition <=1.25 mm has lowest dev Dice .7493 (23 cases),
+small-patient subset .4146 (6); association only. No qualified annotation
+review yet. 64-case blinded review plan prepared; optional reviewer
+montages via `sbatch --export=ALL,C3_FAILURE_JOB_ID=11450588 scripts/run_c3_blinded_review_montages.sbatch`.
+Defer 1 mm retraining, avoid another refiner/C2b or unfocused tuning.
+See [C3 findings and S5 protocol](c3_failure_result_and_s5_amos_protocol.md).
+
+**Next execution: S5 frozen historical AMOS100 holdout**. This cohort
+was excluded from Dataset702 model fitting/development, but earlier C0
+scores were examined and cross-source patient independence is not proven;
+not a fresh confirmatory cohort. Lock every setting/weight to S4.
+No selection/tuning on holdout.
 
 ```bash
 git pull --ff-only origin research/adrenaspike3d
-sbatch scripts/run_c3_failure_audit.sbatch
-# after completion:
-cat "$(ls -t c3_failure_audit.*.out | head -1)"
+bash scripts/submit_c2_s5_amos_holdout.sh
+# after all jobs and CPU summary finish:
+cat "$(ls -t c2_s5_summary.*.out | head -1)"
 ```
 
-No training or new model changes. Read the next result to determine if a
-specific remediable failure mechanism warrants a new preregistered training
-experiment; avoid another refiner or C2b without new evidence. Optional
-expert reviewer: all 32 small-patient dev cases and 32 random other cases,
-score-blind reference review, never upload CTs or patient keys. See linked
-plan for montage command. Do not claim bad annotations without qualified
-review. Keep S4 fixed for genuinely independent external validation and
-hardware energy comparison including quantized ANN, dense C2 and signed-event
-implementations. The accuracy paper needs meaningful validated contribution;
-whether one combined or two papers is warranted depends on final evidence.
-
-Higher resolution remains a hypothesis if truly higher-resolution source CTs
-and suitable masks can be accessed. Tang 2026 preprint DOI
-10.21203/rs.3.rs-9019513/v1 and Meng 2025 not directly comparable; different
-cohorts, source spacing, labels, aggregation. No 1 mm model trained or
-authorized following the audit. No external-test tuning.
+Eight GPU shards max two simultaneous, 24h limits each, 1h CPU summary.
+Return aggregate only; no patient outputs to GitHub. Do not pull other
+commits during jobs. Confirm genuinely independent cohort and actual
+event-sparse hardware access with collaborators (FPGA/neuromorphic).
+Quantized ANN comparison mandatory; no energy claim from simulation.
+Accuracy paper conditional on validated new method, target >.90 mean
+not yet met. Prioritize one rigorous SNN paper before promising two.
 
 ### Supporting records (read in this order for a fresh conversation)
 
@@ -70,6 +75,7 @@ authorized following the audit. No external-test tuning.
 - [S3 result and S4 protocol](c2_s3_result_and_s4_full_volume_protocol.md).
 - [S4 result and C3 resolution audit](c2_s4_result_and_c3_resolution_audit.md).
 - [C3 resolution audit result and failure plan](c3_resolution_result_and_failure_plan.md).
+- [C3 failure result and S5 AMOS protocol](c3_failure_result_and_s5_amos_protocol.md).
 - [Original prospective protocol](adrenaspike3d_prospective_experiment_protocol_2026-11-10.md) and [energy methodology](energy_efficiency_evaluation.md).
 
 **Workflow:** assistant updates code and records on this GitHub branch; investigator pulls and runs SLURM SBATCH scripts with the established ROCm/Python modules and project .venv on Kelvin2. Do not claim remote HPC access. Update this current status and the evidence register after every reported experiment and protocol decision. Archive full artifacts privately. Summary values reported by investigator are not direct inspections of cluster files.
