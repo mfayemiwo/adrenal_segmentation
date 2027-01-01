@@ -18,6 +18,7 @@
 | S2 | Two late decoder convs (36.96584% of dense conv MACs), T8 jointly frozen: .83607145 vs .85064908 analog patch Dice, delta -.01457763. Modeled saving 15.9808%. | Failed accuracy gate; stop unchanged zero-shot candidate. |
 | S3 | 24 fresh dev patients/72 diagnostic patches: C2 .85349358, frozen quant .82826493, dense FT .85421939, QAT spike and quant .85580075. Delta +.00230716 vs C2, +.00158136 vs dense FT; 15.9441% modeled convolution-operation saving, exact patch-label agreement. | All five exploratory gates passed; proceed to frozen S4. Not whole-volume accuracy, not measured energy. |
 | S4 | 158 full-volume dev CTs: C2 .85272040, dense FT .85152247, frozen quant .82757486, QAT spike/quant .84950573; 16.4857% modeled conv-operation reduction; exact native label agreement; all 8 gates passed. | Freeze candidate; small statistically supported accuracy loss within predeclared margin, not a measured energy saving. |
+| C3 resolution audit | Job 11450500 success. All 158 dev and 895 TS train CTs distributed at ~1.5 mm isotropic; AMOS max-axis median 5 mm. C2 individual gland Dice .5890 / .8653 / .9122 for <1500 / 1500–<3000 / >=3000 mm3. | Defer 1 mm full training; no new resolution contrast within dev. Next bounded failure/metadata audit and source-only review. |
 
 ### Immediate next action — S4 complete, do not resubmit
 
@@ -25,24 +26,40 @@ Investigator-reported S4 array job **11432895** completed. See [S4 full results 
 
 Patients without small glands (126): C2 .90366312, SNN .90125277. Patients with any reference gland <1500 mm3 (32): C2 .65213344, SNN .64575175; individual small glands (48): C2 .58900985, SNN .58194635. The subgroup is a descriptive research concern, not grounds for dropping cases.
 
-Next CPU-only spacing audit, using frozen split and S4 results:
+C3 resolution audit **completed**, job 11450500. All dev scans have the
+same distributed 1.5 mm grid; 895 TS train likewise, 200 AMOS train
+variable (max-axis median 5 mm). 992/1253 prepared headers lack explicit
+spatial units; presumed mm as in S4, verify source convention. C2 individual
+gland Dice .5890 (48 <1500 mm3), .8653 (70 1500–<3000), .9122 (198 >=3000).
+No evidence of causal spacing effect; no genuine acquired detail added by
+upsampling. See [C3 resolution audit result and failure plan](c3_resolution_result_and_failure_plan.md).
+
+**Defer 1 mm retraining.** Next bounded CPU-only error decomposition,
+acquisition-thickness metadata check and reference-only blinded QC planning:
 
 ```bash
 git pull --ff-only origin research/adrenaspike3d
-sbatch scripts/run_c3_resolution_audit.sbatch
-cat "$(ls -t c3_resolution_audit.*.out | head -1)"
+sbatch scripts/run_c3_failure_audit.sbatch
+# after completion:
+cat "$(ls -t c3_failure_audit.*.out | head -1)"
 ```
 
-Return aggregate output and errors. No training or new model changes. Keep S4 candidate locked for future independent test and real hardware energy comparison; do not tune on heldout cases.
+No training or new model changes. Read the next result to determine if a
+specific remediable failure mechanism warrants a new preregistered training
+experiment; avoid another refiner or C2b without new evidence. Optional
+expert reviewer: all 32 small-patient dev cases and 32 random other cases,
+score-blind reference review, never upload CTs or patient keys. See linked
+plan for montage command. Do not claim bad annotations without qualified
+review. Keep S4 fixed for genuinely independent external validation and
+hardware energy comparison including quantized ANN, dense C2 and signed-event
+implementations. The accuracy paper needs meaningful validated contribution;
+whether one combined or two papers is warranted depends on final evidence.
 
-### Next accuracy hypothesis (proposed, not implemented)
-
-Literature discussion (excluding the investigator's publications) identified a 2026 Tang et al. preprint reporting .95 in its cohort (1 mm isotropic preprocessing; 1–1.25 mm source slices; expert annotation review), and Meng et al. (2025) reporting approximately .90 median side-specific Dice at 1 mm. These are different data, annotations and aggregation protocols, not direct comparisons or proof that 1 mm alone improves our results. Verify source methods and metric definitions before manuscript use; Tang preprint DOI: [10.21203/rs.3.rs-9019513/v1](https://doi.org/10.21203/rs.3.rs-9019513/v1).
-
-1. S4 is complete. Audit native image spacing, gland volume, segmentation tail and annotation consistency using development data; arrange blinded expert review of selected difficult and representative cases if available. Retain all difficult cases; do not relabel/remove cases to inflate scores.
-2. Proposed accuracy experiment **C3-resolution**: compare C2 1.5 mm with a 1.0 mm nnU-Net baseline on exactly the same 1095 training/158 development cases, keeping labels, loss and evaluation consistent, scoring in native geometry. Preserve sufficient physical field of view (128^3 spans 192 mm at 1.5 mm but only 128 mm at 1 mm); document adjusted plans, compute/memory and other unavoidable changes. Use separate artifacts and freeze the design before starting. Upsampling cannot recover missing acquired anatomy. Do not call it an isolated resolution effect if architecture/context changes also confound it. CPU audit scripts committed; no C3-resolution training scripts/jobs submitted yet; this name avoids collision with earlier C3 refiner nomenclature.
-3. If supported, transfer the successful learned event-coded approach to the improved backbone with matched dense and quantized controls and new prospective evaluation. After selecting the final design, evaluate on a genuinely independent cohort not used for model selection.
-4. Proposed paper themes: (i) robust small-gland segmentation and failure reduction, conditional on meaningful validated methodological contribution; (ii) accuracy-preserving hybrid event-coded 3D segmentation with genuine hardware efficiency evidence, not just GPU simulation. Reassess whether one combined paper has stronger evidence after further evaluation.
+Higher resolution remains a hypothesis if truly higher-resolution source CTs
+and suitable masks can be accessed. Tang 2026 preprint DOI
+10.21203/rs.3.rs-9019513/v1 and Meng 2025 not directly comparable; different
+cohorts, source spacing, labels, aggregation. No 1 mm model trained or
+authorized following the audit. No external-test tuning.
 
 ### Supporting records (read in this order for a fresh conversation)
 
@@ -52,6 +69,7 @@ Literature discussion (excluding the investigator's publications) identified a 2
 - [S2 result and S3 protocol](c2_s2_result_and_s3_qat_protocol.md).
 - [S3 result and S4 protocol](c2_s3_result_and_s4_full_volume_protocol.md).
 - [S4 result and C3 resolution audit](c2_s4_result_and_c3_resolution_audit.md).
+- [C3 resolution audit result and failure plan](c3_resolution_result_and_failure_plan.md).
 - [Original prospective protocol](adrenaspike3d_prospective_experiment_protocol_2026-11-10.md) and [energy methodology](energy_efficiency_evaluation.md).
 
 **Workflow:** assistant updates code and records on this GitHub branch; investigator pulls and runs SLURM SBATCH scripts with the established ROCm/Python modules and project .venv on Kelvin2. Do not claim remote HPC access. Update this current status and the evidence register after every reported experiment and protocol decision. Archive full artifacts privately. Summary values reported by investigator are not direct inspections of cluster files.
